@@ -18,7 +18,7 @@ rem --- 2. Dossier de sortie ------------------------------------------------
 if not exist build mkdir build
 
 rem --- 3. Compiler et lier -------------------------------------------------
-cl /nologo /W3 /DUNICODE /D_UNICODE /utf-8 /O2 /MT /Fe:build\CarnetContacts.exe /Fo:build\ main.c src\donnees.c src\peripheriques.c src\interface.c /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:app.manifest user32.lib gdi32.lib comctl32.lib setupapi.lib uxtheme.lib
+cl /nologo /W3 /DUNICODE /D_UNICODE /utf-8 /O2 /MT /Fe:build\CarnetContacts.exe /Fo:build\ main.c src\donnees.c src\peripheriques.c src\interface.c /link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:app.manifest user32.lib gdi32.lib comctl32.lib uxtheme.lib
 if errorlevel 1 goto echec
 
 echo.

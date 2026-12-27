@@ -16,15 +16,55 @@
 #include <string.h>
 #include <wchar.h>
 
-/* Demande la bibliotheque setupapi a l'editeur de liens, quel que soit l'outil.
- * MSVC la recoit aussi par build.bat ; gcc/MinGW (GitHub, MinGW local) ne lit
- * pas les options de build.bat et a besoin de cette directive pour trouver
- * SetupDiGetClassDevsW et ses compagnes. */
-#if defined(_MSC_VER)
-#  pragma comment(lib, "setupapi.lib")
-#else
-#  pragma comment(lib, "setupapi")
-#endif
+/* --- Acces a setupapi.dll SANS edition de liens ---------------------------
+ * Les fonctions SetupDi* vivent dans setupapi.dll. Plutot que de demander a
+ * l'editeur de liens de la bibliotheque (option differente selon l'outil :
+ * setupapi.lib pour MSVC, -lsetupapi pour gcc/MinGW), on charge la DLL a
+ * l'execution par LoadLibrary, puis on va chercher chaque fonction avec
+ * GetProcAddress. Resultat : le meme code compile et se lie partout
+ * (Visual Studio, gcc/MinGW, GitHub Actions) sans option supplementaire.
+ * Si la DLL ou une fonction manque, on renvoie une liste vide : l'application
+ * reste utilisable.                                            */
+typedef HDEVINFO (WINAPI *PFN_GetClassDevsW)(const GUID *, PCWSTR, HWND, DWORD);
+typedef BOOL     (WINAPI *PFN_EnumDeviceInfo)(HDEVINFO, DWORD, PSP_DEVINFO_DATA);
+typedef BOOL     (WINAPI *PFN_GetDeviceRegistryPropertyW)(HDEVINFO, PSP_DEVINFO_DATA,
+                        DWORD, PDWORD, PBYTE, DWORD, PDWORD);
+typedef BOOL     (WINAPI *PFN_DestroyDeviceInfoList)(HDEVINFO);
+
+static struct {
+    HMODULE dll;
+    PFN_GetClassDevsW             get_class_devs;
+    PFN_EnumDeviceInfo            enum_device_info;
+    PFN_GetDeviceRegistryPropertyW get_property;
+    PFN_DestroyDeviceInfoList     destroy_list;
+    int                           essai_fait;
+} g_setup = { NULL, NULL, NULL, NULL, NULL, 0 };
+
+/* Charge setupapi.dll et retrouve les 4 fonctions. Rend 1 si tout est pret. */
+static int setup_charger(void)
+{
+    if (g_setup.essai_fait) return g_setup.dll != NULL;
+    g_setup.essai_fait = 1;
+
+    g_setup.dll = LoadLibraryW(L"setupapi.dll");
+    if (!g_setup.dll) return 0;
+
+    g_setup.get_class_devs = (PFN_GetClassDevsW)(void *)
+        GetProcAddress(g_setup.dll, "SetupDiGetClassDevsW");
+    g_setup.enum_device_info = (PFN_EnumDeviceInfo)(void *)
+        GetProcAddress(g_setup.dll, "SetupDiEnumDeviceInfo");
+    g_setup.get_property = (PFN_GetDeviceRegistryPropertyW)(void *)
+        GetProcAddress(g_setup.dll, "SetupDiGetDeviceRegistryPropertyW");
+    g_setup.destroy_list = (PFN_DestroyDeviceInfoList)(void *)
+        GetProcAddress(g_setup.dll, "SetupDiDestroyDeviceInfoList");
+
+    if (!g_setup.get_class_devs || !g_setup.enum_device_info ||
+        !g_setup.get_property || !g_setup.destroy_list) {
+        g_setup.dll = NULL;             /* une fonction manque : on abandonne */
+        return 0;
+    }
+    return 1;
+}
 
 /* Traduit une classe d'installation (chaine anglaise de Windows) en
  * categorie lisible. Rend "Autres" si inconnue. */
@@ -63,7 +103,7 @@ static int lire_propriete(HDEVINFO devs, SP_DEVINFO_DATA *donnees,
 {
     DWORD type = 0;
     DWORD octets = 0;
-    if (!SetupDiGetDeviceRegistryPropertyW(devs, donnees, propriete, &type,
+    if (!g_setup.get_property(devs, donnees, propriete, &type,
                                            (PBYTE)sortie,
                                            (DWORD)(taille * sizeof(wchar_t)),
                                            &octets)) {
@@ -98,13 +138,15 @@ int peripheriques_lister(ListePeripheriques *liste)
 
     if (!liste) return 0;
     memset(liste, 0, sizeof(*liste));
+    if (!setup_charger()) return 0;      /* setupapi.dll indisponible */
 
     /* NULL = toutes les classes d'appareils (claviers, souris, audio...) */
-    devs = SetupDiGetClassDevsW(NULL, NULL, NULL, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+    devs = g_setup.get_class_devs(NULL, NULL, NULL,
+                                  DIGCF_PRESENT | DIGCF_ALLCLASSES);
     if (devs == INVALID_HANDLE_VALUE) return 0;
 
     donnees.cbSize = sizeof(donnees);
-    while (SetupDiEnumDeviceInfo(devs, index, &donnees)) {
+    while (g_setup.enum_device_info(devs, index, &donnees)) {
         Peripherique p;
         wchar_t classe[64] = L"";
         wchar_t nom[PERIPH_NOM_MAX + 1] = L"";
@@ -128,7 +170,7 @@ int peripheriques_lister(ListePeripheriques *liste)
 
         if (!ajouter(liste, &p, &capacite)) { ok = 0; break; }
     }
-    SetupDiDestroyDeviceInfoList(devs);
+    g_setup.destroy_list(devs);
 
     if (!ok) { peripheriques_liberer(liste); return 0; }
     return 1;
