@@ -11,8 +11,11 @@ permissions:
   contents: read
 jobs:
   executer:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Exécuter
@@ -21,7 +24,7 @@ jobs:
         run: |
           set +e
           cat > /tmp/cndci.sh <<'CNDCI_FIN_SCRIPT'
-          gcc -std=c17 -O2 -I. 'main.c' 'src/donnees.c' 'src/peripheriques.c' 'src/interface.c' 'test_donnees.c' -o /tmp/prog -lm || exit 1
+          gcc -std=c17 -O2 -I. 'main.c' 'src/donnees.c' 'src/peripheriques.c' 'src/interface.c' 'test_donnees.c' -o /tmp/prog -lm -lgdi32 -luser32 -lcomdlg32 -lcomctl32 -lwinmm -lws2_32 -lshell32 -lole32 || exit 1
           /tmp/prog
           CNDCI_FIN_SCRIPT
           printf '%s' "$ENTREE" > /tmp/entree.txt
