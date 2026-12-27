@@ -16,6 +16,16 @@
 #include <string.h>
 #include <wchar.h>
 
+/* Demande la bibliotheque setupapi a l'editeur de liens, quel que soit l'outil.
+ * MSVC la recoit aussi par build.bat ; gcc/MinGW (GitHub, MinGW local) ne lit
+ * pas les options de build.bat et a besoin de cette directive pour trouver
+ * SetupDiGetClassDevsW et ses compagnes. */
+#if defined(_MSC_VER)
+#  pragma comment(lib, "setupapi.lib")
+#else
+#  pragma comment(lib, "setupapi")
+#endif
+
 /* Traduit une classe d'installation (chaine anglaise de Windows) en
  * categorie lisible. Rend "Autres" si inconnue. */
 static const wchar_t *traduire_classe(const wchar_t *classe)
