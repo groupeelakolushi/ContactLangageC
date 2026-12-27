@@ -24,7 +24,7 @@ jobs:
         run: |
           set +e
           cat > /tmp/cndci.sh <<'CNDCI_FIN_SCRIPT'
-          gcc -std=c17 -O2 -I. 'main.c' 'src/donnees.c' 'src/peripheriques.c' 'src/interface.c' 'test_donnees.c' -o /tmp/prog -lm -lgdi32 -luser32 -lcomdlg32 -lcomctl32 -lwinmm -lws2_32 -lshell32 -lole32 || exit 1
+          gcc -std=c17 -O2 -I. 'main.c' 'src/donnees.c' 'src/peripheriques.c' 'src/interface.c' 'src/gdi_dyn.c' 'build/verif.c' -o /tmp/prog -lm  -lgdi32 -luser32 -lkernel32 -lcomdlg32 -lcomctl32 -lwinmm -lws2_32 -lshell32 -lole32 -loleaut32 -luuid -ladvapi32 -lsetupapi -lcfgmgr32 -lhid -lwinspool -liphlpapi -lversion -lshlwapi -lpsapi -lnetapi32 -lwininet -lwinhttp -lmpr -lsecur32 -lcrypt32 -lbcrypt -luserenv -ldbghelp -limm32 -ldwmapi -luxtheme -lopengl32 -lmsimg32 || exit 1
           /tmp/prog
           CNDCI_FIN_SCRIPT
           printf '%s' "$ENTREE" > /tmp/entree.txt
