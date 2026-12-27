@@ -20,6 +20,11 @@
 #include <string.h>
 #include <wchar.h>
 
+/* Fonctions GDI/controles communs chargées à l'exécution (voir gdi_dyn.c).
+ * Leur inclusion ici redirige les appels (CreateSolidBrush, SelectObject...)
+ * vers des pointeurs : aucune bibliothèque à lier pour dessiner. */
+#include "gdi_dyn.c"
+
 /* --- Identifiants -------------------------------------------------------- */
 
 #define IDI_APP              1
