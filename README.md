@@ -76,6 +76,10 @@ Tests du carnet (sans interface) : double-cliquer **`tests.bat`**
   énumère les appareils présents ; le nom vient de `SPDRP_FRIENDLYNAME`, le
   fabricant de `SPDRP_MFG`, la catégorie de `SPDRP_CLASS` traduite en français.
   Aucun droit administrateur n'est nécessaire.
+- **setupapi chargée à l'exécution** (`LoadLibrary("setupapi.dll")` +
+  `GetProcAddress`) : aucune option d'édition de liens à ajouter, donc la même
+  source compile avec Visual Studio (build.bat) **et** avec gcc/MinGW (GitHub
+  Actions). Les 4 fonctions vivent dans `src/peripheriques.c`.
 - **Sécurité** : aucune donnée sensible écrite en dur ; les chaînes reçues des
   champs sont recopiées avec `wcsncpy_s` / `swprintf_s` (bornées), jamais de
   `strcpy` ; les identifiants de contacts sont des entiers attribués par le
@@ -94,6 +98,13 @@ Tests du carnet (sans interface) : double-cliquer **`tests.bat`**
   capture d'écran (liste, fiche, bouton Périphériques qui ouvre la liste groupée
   par catégorie). Mise à l'échelle DPI corrigée (mise en page en unités
   logiques × facteur de l'écran : 150 % sur ce PC).
+
+- **27/12/2026** — Échec « Exécution sur GitHub » : `undefined reference to
+  __imp_SetupDiGetClassDevsW` (gcc/MinGW n'a pas reçu `-lsetupapi`, la directive
+  `#pragma comment(lib, ...)` n'étant lue que par MSVC). Corrigé : setupapi.dll
+  est chargée à l'exécution (`LoadLibrary` + `GetProcAddress`) dans
+  `src/peripheriques.c`, plus aucune dépendance à l'édition de liens ;
+  `setupapi.lib` retirée de `build.bat`. GitHub : compilation + 11 tests OK.
 
 ## Reprendre la main
 
