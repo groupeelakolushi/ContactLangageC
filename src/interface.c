@@ -828,7 +828,7 @@ HWND interface_creer(HINSTANCE instance, int nCmdShow)
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = procedure_fenetre;
     wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(IDC_ARROW));
     wc.hIcon = (HICON)LoadImageW(instance, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
                                  0, 0, LR_DEFAULTSIZE);
     wc.hbrBackground = NULL;
