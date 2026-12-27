@@ -1,0 +1,32 @@
+name: CNDCI - Exécuter
+# Écrit par l'atelier CNDCI : « Exécuter sur GitHub ». Il lance le programme avec les entrées données.
+on:
+  workflow_dispatch:
+    inputs:
+      entree:
+        description: "Entrées du programme"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  executer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exécuter
+        env:
+          ENTREE: ${{ inputs.entree }}
+        run: |
+          set +e
+          cat > /tmp/cndci.sh <<'CNDCI_FIN_SCRIPT'
+          gcc -std=c17 -O2 -I. 'main.c' 'src/donnees.c' 'src/peripheriques.c' 'src/interface.c' 'test_donnees.c' -o /tmp/prog -lm || exit 1
+          /tmp/prog
+          CNDCI_FIN_SCRIPT
+          printf '%s' "$ENTREE" > /tmp/entree.txt
+          echo "##CNDCI-DE""BUT##"
+          timeout 600s bash /tmp/cndci.sh < /tmp/entree.txt 2>&1
+          code=$?
+          echo "##CNDCI-F""IN## $code"
+          exit $code
