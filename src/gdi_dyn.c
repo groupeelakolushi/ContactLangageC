@@ -12,6 +12,13 @@
 
 #include <stdio.h>
 
+/* Ce fichier est conçu pour être INCLUS dans interface.c (voir plus haut
+ * dans interface.c, qui pose GDI_DYN_INCLUS juste avant de l'inclure).
+ * Si un outil compile aussi src/gdi_dyn.c comme source séparée (cas de
+ * GitHub, qui ramasse tous les .c du projet), le contenu ne doit pas être
+ * compilé deux fois : sans GDI_DYN_INCLUS il est donc vide. */
+#ifdef GDI_DYN_INCLUS
+
 /* --- Declarations des pointeurs (memes signatures que l'API Windows) ----- */
 
 static HBRUSH  (WINAPI *g_CreateSolidBrush)(COLORREF);
@@ -105,3 +112,5 @@ int gdi_charger(void)
 #define CreateCompatibleBitmap  g_CreateCompatibleBitmap
 #define BitBlt                  g_BitBlt
 #define InitCommonControls      g_InitCommonControls
+
+#endif /* GDI_DYN_INCLUS */

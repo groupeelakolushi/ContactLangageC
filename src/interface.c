@@ -23,6 +23,7 @@
 /* Fonctions GDI/controles communs chargées à l'exécution (voir gdi_dyn.c).
  * Leur inclusion ici redirige les appels (CreateSolidBrush, SelectObject...)
  * vers des pointeurs : aucune bibliothèque à lier pour dessiner. */
+#define GDI_DYN_INCLUS      /* marque : le contenu est bien compilé ici */
 #include "gdi_dyn.c"
 
 /* --- Identifiants -------------------------------------------------------- */
