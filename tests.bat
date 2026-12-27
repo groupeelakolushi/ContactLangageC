@@ -13,7 +13,7 @@ if not defined VCVARS goto pas_de_vs
 call "%VCVARS%" >nul
 if not exist build mkdir build
 
-cl /nologo /W3 /DUNICODE /D_UNICODE /utf-8 /Fe:build\test_donnees.exe /Fo:build\ test_donnees.c src\donnees.c
+cl /nologo /W3 /DUNICODE /D_UNICODE /DCNDCI_TEST /utf-8 /Fe:build\test_donnees.exe /Fo:build\ test_donnees.c src\donnees.c
 if errorlevel 1 goto echec
 build\test_donnees.exe
 exit /b %errorlevel%

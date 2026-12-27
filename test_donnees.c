@@ -1,7 +1,12 @@
 /* test_donnees.c - test rapide du module de donnees (hors interface).
- * Compile a part : cl test_donnees.c src\donnees.c
- * Verifie ajout / modification / suppression / enregistrement / rechargement.
+ *
+ * L'atelier (et GitHub) compilent tous les .c du projet ensemble : ce fichier
+ * ne doit donc fournir le main() QUE dans le mode test, sinon il y aurait deux
+ * points d'entree (celui de main.c et le sien) et la liaison echouerait.
+ * On l'active par -DCNDCI_TEST (c'est ce que fait tests.bat).
  */
+#ifdef CNDCI_TEST
+
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
@@ -56,3 +61,10 @@ int main(void)
     printf("\n%d echec(s)\n", echecs);
     return echecs ? 1 : 0;
 }
+
+#else
+
+/* Hors mode test : aucun code compile, aucun main() a lier. */
+typedef int test_donnees_fichier_vide;
+
+#endif /* CNDCI_TEST */

@@ -20,10 +20,11 @@ pour gérer un carnet d'adresses :
 ## Architecture
 
 ```
-main.c                  Point d'entrée (wWinMain) : DPI, chargement, boucle de messages
+main.c                  Point d'entrée (wWinMain + WinMain ANSI) : DPI, chargement, boucle de messages
 src/donnees.h/.c        Carnet d'adresses : lecture/écriture dans %APPDATA%\CarnetDeContacts\contacts.tsv
-src/peripheriques.h/.c  Liste des périphériques connectés (API Setup de Windows)
+src/peripheriques.h/.c  Liste des périphériques connectés (setupapi.dll chargée à l'exécution)
 src/interface.h/.c      Fenêtre, dessin, clics, saisies (toute l'interface)
+src/gdi_dyn.h/.c        gdi32/comctl32 chargées à l'exécution (inclus dans interface.c)
 app.manifest            Manifeste : DPI par moniteur + contrôles visuels modernes
 build.bat               Compilation (Visual Studio cl.exe) -> build\CarnetContacts.exe
 lancer.bat              Compile si besoin puis ouvre l'application
@@ -76,10 +77,21 @@ Tests du carnet (sans interface) : double-cliquer **`tests.bat`**
   énumère les appareils présents ; le nom vient de `SPDRP_FRIENDLYNAME`, le
   fabricant de `SPDRP_MFG`, la catégorie de `SPDRP_CLASS` traduite en français.
   Aucun droit administrateur n'est nécessaire.
-- **setupapi chargée à l'exécution** (`LoadLibrary("setupapi.dll")` +
+- **setupapi, gdi32 et comctl32 chargées à l'exécution** (`LoadLibrary` +
   `GetProcAddress`) : aucune option d'édition de liens à ajouter, donc la même
-  source compile avec Visual Studio (build.bat) **et** avec gcc/MinGW (GitHub
-  Actions). Les 4 fonctions vivent dans `src/peripheriques.c`.
+  source compile avec Visual Studio (build.bat), avec gcc/MinGW (GitHub Actions)
+  **et** avec la commande gcc de l'atelier « Sur cet ordinateur »
+  (`gcc main.c src\donnees.c src\peripheriques.c src\interface.c -Isrc -o prog.exe`,
+  sans `-lgdi32`, `-lcomctl32` ni `-municode`).
+  - Les fonctions Setup vivent dans `src/peripheriques.c`.
+  - Les fonctions GDI et `InitCommonControls` sont dans `src/gdi_dyn.h/.c` :
+    chaque nom d'API (`CreateSolidBrush`, `SelectObject`, `DrawTextW`…) est un
+    pointeur résolu au démarrage par `gdi_charger()` ; `DrawTextW` vient de
+    `user32.dll` (liée d'office), pas de `gdi32.dll`.
+  - `src/gdi_dyn.c` est **inclus** dans `src/interface.c` (avec `GDI_DYN_INCLUS`) :
+    il ne doit pas être compilé en même temps comme fichier séparé.
+  - `main.c` fournit `wWinMain` (MSVC, gcc `-municode`) **et** un `WinMain` ANSI
+    qui l'appelle (cas de la commande de l'atelier, sans `-municode`).
 - **Sécurité** : aucune donnée sensible écrite en dur ; les chaînes reçues des
   champs sont recopiées avec `wcsncpy_s` / `swprintf_s` (bornées), jamais de
   `strcpy` ; les identifiants de contacts sont des entiers attribués par le
@@ -106,6 +118,17 @@ Tests du carnet (sans interface) : double-cliquer **`tests.bat`**
   `src/peripheriques.c`, plus aucune dépendance à l'édition de liens ;
   `setupapi.lib` retirée de `build.bat`. GitHub : compilation + 11 tests OK.
 
+- **27/12/2026** — Échec avec gcc de MSYS2 (« Sur cet ordinateur ») :
+  `undefined reference to __imp_CreateSolidBrush` (etc.) : la commande gcc de
+  l'atelier ne lie ni `gdi32` ni `comctl32`, et n'ajoute pas `-municode` (d'où
+  `WinMain` manquant). Corrigé : `src/gdi_dyn.h/.c` charge `gdi32.dll` et
+  `comctl32.dll` à l'exécution (17 fonctions GDI + `InitCommonControls`),
+  `main.c` ajoute un `WinMain` ANSI, `src/gdi_dyn.c` protégé par
+  `#ifdef GDI_DYN_INCLUS` (inclus dans `interface.c`). Vérifié : gcc avec la
+  commande exacte de l'atelier OK (fenêtre + captures), Visual Studio OK,
+  GitHub Actions OK (11 tests, 0 échec). Fichier de test `build/verif.c` supprimé
+  (il était ramassé par la compilation GitHub).
+
 ## Reprendre la main
 
 **État** : l'application compile et fonctionne.
@@ -130,6 +153,16 @@ Tests du carnet (sans interface) : double-cliquer **`tests.bat`**
   nécessaire, mais elle ne renvoie pas les modifications non enregistrées.
 - `donnees_liste()` renvoie `NULL` tant qu'aucun contact n'a été ajouté : tester
   `nb == 0` plutôt que le pointeur.
+- **Toute nouvelle fonction d'API Windows autre que `user32`/`kernel32` doit être
+  ajoutée à `src/gdi_dyn.h/.c`** (pointeur + `resoudre(...)` dans `gdi_charger()`),
+  sinon le lien échoue avec gcc MSYS2 (la commande de l'atelier ne passe aucune
+  option `-l`). Vérifier aussi que le nom est dans la bonne DLL (`DrawTextW` est
+  dans `user32.dll`).
+- `src/gdi_dyn.c` est inclus par `interface.c` ; ne pas le lister comme source
+  supplémentaire dans `build.bat`. `main.c` ne déclare que `gdi_charger()` via
+  `gdi_dyn.h`.
+- Ne pas laisser de `.c` de test dans `build/` : GitHub compile tous les `.c` du
+  dépôt (un second `main()` fait échouer la liaison).
 
 **Idées suivantes** : export CSV, tri par colonne, photo du contact,
 rafraîchissement automatique des périphériques, portage de l'interface sur
